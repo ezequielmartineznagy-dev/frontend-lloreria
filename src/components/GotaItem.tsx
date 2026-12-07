@@ -52,9 +52,8 @@ export const GotaItem: React.FC<GotaItemProps> = ({ drop, expanded, onTap, onEnd
   return (
     <div
       aria-hidden="true"
-      className={`absolute top-0 flex flex-col items-center will-change-transform select-none ${
-        expanded ? 'z-30' : s.z
-      }`}
+      className={`absolute top-0 flex flex-col items-center will-change-transform select-none ${expanded ? 'z-30' : s.z
+        }`}
       style={style}
       onClick={() => onTap(drop.id)}
       onPointerDownCapture={(e) => e.stopPropagation()}
@@ -73,9 +72,8 @@ export const GotaItem: React.FC<GotaItemProps> = ({ drop, expanded, onTap, onEnd
       </div>
 
       <div
-        className={`mt-1.5 w-full cursor-pointer rounded-2xl border px-2.5 py-2 text-center transition-transform duration-300 ${s.capsule} ${
-          expanded ? 'scale-[1.08]' : ''
-        }`}
+        className={`mt-1.5 w-full cursor-pointer rounded-2xl border px-2.5 py-2 text-center transition-transform duration-300 ${s.capsule} ${expanded ? 'scale-[1.08]' : ''
+          }`}
       >
         <p
           className={`font-['Lato',sans-serif] leading-snug ${s.text} ${expanded ? '' : 'line-clamp-3'}`}
