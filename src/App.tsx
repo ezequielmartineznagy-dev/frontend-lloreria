@@ -6,32 +6,28 @@ import { ThinkingState } from './components/ThinkingState'
 import { getStoredDrops, saveDrop, type LloroItem } from './services/lloros'
 import { generateDiagnosis, generateGotitaReply } from './services/ai'
 import { useTheme } from './hooks/useTheme'
+import { useUserStats } from './hooks/useUserStats'
 import { ChatView, type ChatMessage } from './views/ChatView'
 import { HomeView } from './views/HomeView'
-import { LluviaFeedView } from './views/LluviaFeedView'
+// import { LluviaFeedView } from './views/LluviaFeedView' // Temporalmente oculto
 import { ProfileView } from './views/ProfileView'
 
 export type Screen = 'feed' | 'home' | 'chat' | 'profile'
 
-// Orden espacial horizontal: Muro (izq = 0) -> Inicio / Chat (centro = 1) -> Perfil (der = 2)
+// Orden espacial horizontal: Inicio / Chat (izq = 0) -> Perfil (der = 1)
 const SCREEN_ORDER: Record<Screen, number> = {
   feed: 0,
-  home: 1,
-  chat: 1,
-  profile: 2,
+  home: 0,
+  chat: 0,
+  profile: 1,
 }
 
 const DOTS: { key: Screen; label: string }[] = [
-  { key: 'feed', label: 'Muro' },
   { key: 'home', label: 'Inicio' },
   { key: 'profile', label: 'Perfil' },
 ]
 
-const getActiveDotIndex = (screen: Screen) => {
-  if (screen === 'feed') return 0
-  if (screen === 'profile') return 2
-  return 1 // 'home' y 'chat'
-}
+const getActiveDotIndex = (screen: Screen) => (screen === 'profile' ? 1 : 0)
 
 const SWIPE_OFFSET_THRESHOLD = 50
 const SWIPE_VELOCITY_THRESHOLD = 300
@@ -71,11 +67,12 @@ export function App() {
   const [isThinking, setIsThinking] = useState(false)
   const [activeDiagnosis, setActiveDiagnosis] = useState('')
   const [currentDraftText, setCurrentDraftText] = useState('')
-  const [drops, setDrops] = useState<LloroItem[]>(getStoredDrops)
+  const [, setDrops] = useState<LloroItem[]>(getStoredDrops)
 
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [username, setUsername] = useState('Llorón Profesional')
   const { theme, setTheme } = useTheme()
+  const { stats, recordLloro, clearStats } = useUserStats()
   const [alarmEnabled, setAlarmEnabled] = useState(true)
 
   const nextId = useRef(1)
@@ -101,19 +98,13 @@ export function App() {
     const isSwipeRight = offset.x > SWIPE_OFFSET_THRESHOLD || velocity.x > SWIPE_VELOCITY_THRESHOLD
 
     if (isSwipeLeft) {
-      // Arrastre hacia la izquierda -> avanzar a la pantalla derecha lógica
-      if (currentScreen === 'feed') {
-        navigateTo('home')
-      } else if (currentScreen === 'home') {
+      // Arrastre hacia la izquierda -> avanzar a Perfil desde Inicio
+      if (currentScreen === 'home') {
         navigateTo('profile')
       }
     } else if (isSwipeRight) {
-      // Arrastre hacia la derecha -> avanzar a la pantalla izquierda lógica
-      if (currentScreen === 'profile') {
-        navigateTo('home')
-      } else if (currentScreen === 'home') {
-        navigateTo('feed')
-      } else if (currentScreen === 'chat') {
+      // Arrastre hacia la derecha -> volver a Inicio desde Perfil o Chat
+      if (currentScreen === 'profile' || currentScreen === 'chat') {
         navigateTo('home')
       }
     }
@@ -125,9 +116,11 @@ export function App() {
   const handleSendMessage = async (text: string) => {
     pushMessage('user', text)
     try {
-      const reply = await generateGotitaReply(text, messages)
+      const { reply, dramaScore } = await generateGotitaReply(text, messages)
+      recordLloro(text, dramaScore)
       pushMessage('gotita', reply)
     } catch {
+      recordLloro(text, 5)
       const reply = MOCK_REPLIES[replyIndex.current++ % MOCK_REPLIES.length]
       timers.current.push(window.setTimeout(() => pushMessage('gotita', reply), 600))
     }
@@ -139,12 +132,13 @@ export function App() {
     setCurrentDraftText(text)
     setIsThinking(true)
     try {
-      const diagnosis = await generateDiagnosis(text)
-      setActiveDiagnosis(diagnosis)
+      const { reply, dramaScore } = await generateDiagnosis(text)
+      recordLloro(text, dramaScore)
+      setActiveDiagnosis(reply)
       nextId.current = 1
       setMessages([
         { id: String(nextId.current++), sender: 'user', text },
-        { id: String(nextId.current++), sender: 'gotita', text: diagnosis },
+        { id: String(nextId.current++), sender: 'gotita', text: reply },
       ])
       setDirection(1)
       setCurrentScreen('chat')
@@ -168,11 +162,11 @@ export function App() {
     setCurrentScreen('chat')
   }
 
-  // Diagnóstico → "Compartir drama": Muro con el Llorómetro abierto
+  // Diagnóstico → "Compartir drama": temporalmente vuelve a Inicio con Llorómetro
   const handleShareDrama = () => {
     setIsDiagnosticOpen(false)
     setDirection(-1)
-    setCurrentScreen('feed')
+    setCurrentScreen('home')
     setIsLlorometroOpen(true)
   }
 
@@ -221,7 +215,8 @@ export function App() {
 
       {/* Orquestador de Gestos y Animaciones de Transición */}
       <AnimatePresence initial={false} custom={direction}>
-        {currentScreen === 'feed' && (
+        {/* Muro ("Lloros y Lloros") temporalmente oculto */}
+        {/* {currentScreen === 'feed' && (
           <motion.div
             key="feed"
             custom={direction}
@@ -238,7 +233,7 @@ export function App() {
           >
             <LluviaFeedView drops={drops} />
           </motion.div>
-        )}
+        )} */}
 
         {currentScreen === 'home' && (
           <motion.div
@@ -301,7 +296,7 @@ export function App() {
           >
             <ProfileView
               username={username}
-              stats={{ volumen: '3.8 L', dramaPromedio: '7.2', rachaActiva: '14 días' }}
+              stats={stats}
               onSaveUsername={setUsername}
               currentTheme={theme}
               onThemeChange={setTheme}
@@ -309,7 +304,10 @@ export function App() {
               isAlarmEnabled={alarmEnabled}
               onToggleAlarm={setAlarmEnabled}
               onClearHistory={() => {
-                if (window.confirm('¿Borrar todo tu historial de penas?')) setMessages([])
+                if (window.confirm('¿Borrar todo tu historial de penas?')) {
+                  setMessages([])
+                  clearStats()
+                }
               }}
             />
           </motion.div>
