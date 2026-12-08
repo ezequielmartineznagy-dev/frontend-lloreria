@@ -81,4 +81,60 @@ describe('LloroInput', () => {
     await userEvent.click(stopBtn)
     expect(onStop).toHaveBeenCalledTimes(1)
   })
+
+  it('permite dictar por voz con SpeechRecognition y muestra estado activo', async () => {
+    interface MockRecognition {
+      lang: string
+      continuous: boolean
+      interimResults: boolean
+      onresult: ((e: { results: ArrayLike<{ [i: number]: { transcript: string } }> }) => void) | null
+      onerror: ((e: { error: string }) => void) | null
+      onend: (() => void) | null
+      start: ReturnType<typeof vi.fn>
+      stop: ReturnType<typeof vi.fn>
+      abort: ReturnType<typeof vi.fn>
+    }
+
+    const recognitionInstance: MockRecognition = {
+      lang: '',
+      continuous: false,
+      interimResults: true,
+      onresult: null,
+      onerror: null,
+      onend: null,
+      start: vi.fn(),
+      stop: vi.fn(() => {
+        recognitionInstance.onend?.()
+      }),
+      abort: vi.fn(),
+    }
+
+    function MockSpeechRecognition() {
+      return recognitionInstance
+    }
+
+    vi.stubGlobal('SpeechRecognition', MockSpeechRecognition)
+    const onChange = vi.fn()
+
+    render(<LloroInput value="" onChange={onChange} onSubmit={() => {}} />)
+
+    const micBtn = screen.getByRole('button', { name: 'Grabar mensaje de voz' })
+    await userEvent.click(micBtn)
+
+    expect(screen.getByPlaceholderText('Te escucho, dale...')).toBeInTheDocument()
+    const stopDictationBtn = screen.getByRole('button', { name: 'Detener dictado por voz' })
+    expect(stopDictationBtn).toHaveClass('text-red-500', 'animate-pulse')
+
+    const { act } = await import('@testing-library/react')
+    act(() => {
+      recognitionInstance?.onresult?.({
+        results: [{ 0: { transcript: 'Qué día horrible' } }],
+      })
+    })
+    expect(onChange).toHaveBeenCalledWith('Qué día horrible')
+
+    await userEvent.click(stopDictationBtn)
+    expect(screen.getByPlaceholderText('¿Qué pasó hoy?')).toBeInTheDocument()
+    vi.unstubAllGlobals()
+  })
 })

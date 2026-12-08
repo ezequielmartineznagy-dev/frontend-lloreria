@@ -6,34 +6,42 @@ interface EditProfileModalProps {
   isOpen: boolean
   onClose: () => void
   currentUsername: string
-  onSave: (newName: string) => void
+  currentBio?: string
+  onSave: (newName: string, newBio?: string) => void
 }
 
 const MAX_LENGTH = 24
+const MAX_BIO_LENGTH = 120
 const FOCUSABLE = 'button:not(:disabled), input, [href], select, textarea, [tabindex]:not([tabindex="-1"])'
 
 export const EditProfileModal: React.FC<EditProfileModalProps> = ({
   isOpen,
   onClose,
   currentUsername,
+  currentBio = '',
   onSave,
 }) => {
   const [name, setName] = useState(currentUsername)
+  const [bio, setBio] = useState(currentBio)
   const dialogRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const onCloseRef = useRef(onClose)
   const titleId = useId()
   const inputId = useId()
+  const bioId = useId()
 
   useEffect(() => {
     onCloseRef.current = onClose
   }, [onClose])
 
-  // Cada apertura parte del nombre actual (se ajusta durante el render, sin efecto)
+  // Cada apertura parte del nombre y bio actuales (se ajusta durante el render, sin efecto)
   const [wasOpen, setWasOpen] = useState(isOpen)
   if (isOpen !== wasOpen) {
     setWasOpen(isOpen)
-    if (isOpen) setName(currentUsername)
+    if (isOpen) {
+      setName(currentUsername)
+      setBio(currentBio)
+    }
   }
 
   useEffect(() => {
@@ -78,7 +86,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!canSave) return
-    onSave(trimmed)
+    onSave(trimmed, bio.trim())
   }
 
   return createPortal(
@@ -127,6 +135,25 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
               />
               <p className="mt-1 text-right font-['Lato',sans-serif] text-[11px] text-slate-400 dark:text-[#8E9CAE]" aria-hidden="true">
                 {name.length}/{MAX_LENGTH}
+              </p>
+
+              <label
+                htmlFor={bioId}
+                className="mt-4 block font-['Lato',sans-serif] text-xs text-slate-500 dark:text-[#8E9CAE]"
+              >
+                Contexto para La Gotita (opcional)
+              </label>
+              <textarea
+                id={bioId}
+                rows={2}
+                value={bio}
+                maxLength={MAX_BIO_LENGTH}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="Ej: Estudio ingeniería y tomo mucho café"
+                className="mt-1 w-full resize-none border-b border-slate-300 dark:border-[#8E9CAE] bg-slate-100 dark:bg-[#0E131F] px-3 py-2 font-['Lato',sans-serif] text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-[#8E9CAE]/60 caret-[#4EA8DE] rounded-t-lg focus:border-[#4EA8DE] focus:outline-none transition-colors select-text"
+              />
+              <p className="mt-1 text-right font-['Lato',sans-serif] text-[11px] text-slate-400 dark:text-[#8E9CAE]" aria-hidden="true">
+                {bio.length}/{MAX_BIO_LENGTH}
               </p>
 
               <button

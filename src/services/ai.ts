@@ -1,8 +1,24 @@
 import { GoogleGenerativeAI, type Content } from '@google/generative-ai'
+import type { AcidityLevel, UserProfile } from '../hooks/useUserProfile'
 
 export interface GotitaResponse {
   reply: string
   dramaScore: number
+  sessionTitle?: string
+}
+
+export interface WeeklyReport {
+  headline: string
+  mainTrigger: string
+  verdict: string
+  unsolicitedAdvice: string
+}
+
+export interface WeeklyReportInput {
+  messages: string[]
+  volumen: string
+  dramaPromedio: string
+  userProfile?: UserProfile
 }
 
 const SYSTEM_INSTRUCTION = `Sos "La Gotita", una IA argentina, ácida, rápida para el chiste y un poco agrandada que vive en la app "La Llorería". 
@@ -26,6 +42,8 @@ Usuario: "Hola"
 Gotita: "Arrancamos tibios, eh. Venís a La Llorería a saludar como si fuera una sala de espera... dale, soltá el drama que no tengo todo el día."
 
 IMPORTANTE: Responde SIEMPRE en formato JSON válido con exactamente dos claves: \`reply\` (tu respuesta conversacional en texto) y \`dramaScore\` (un número del 1 al 10 evaluando qué tan exagerado o dramático es el problema del usuario, permitiendo un decimal como 7.5).`
+
+const SESSION_TITLE_INSTRUCTION = `Además, incluye una tercera clave \`sessionTitle\` en el JSON: un título sarcástico e ingenioso de máximo 5 palabras que resuma el drama (ej: "Tragedia por un visto").`
 
 const FALLBACK_ERROR_MESSAGE =
   'Me quedé sin señal justo cuando se ponía bueno el chisme. Repetímelo, dale.'
@@ -73,7 +91,11 @@ function cleanReply(text: string): string {
 }
 
 function parseGotitaJson(rawText: string): GotitaResponse {
-  const parsed = JSON.parse(rawText) as { reply?: unknown; dramaScore?: unknown }
+  const parsed = JSON.parse(rawText) as {
+    reply?: unknown
+    dramaScore?: unknown
+    sessionTitle?: unknown
+  }
   const replyText = typeof parsed.reply === 'string' ? cleanReply(parsed.reply) : ''
   if (!replyText) {
     throw new Error('Respuesta JSON sin campo reply válido')
@@ -85,20 +107,57 @@ function parseGotitaJson(rawText: string): GotitaResponse {
       ? Math.round(Math.min(10, Math.max(1, rawScore)) * 10) / 10
       : DEFAULT_DRAMA_SCORE
 
+  const rawTitle = typeof parsed.sessionTitle === 'string' ? cleanReply(parsed.sessionTitle) : ''
+
   return {
     reply: replyText,
     dramaScore,
+    ...(rawTitle ? { sessionTitle: rawTitle } : {}),
   }
+}
+
+const ACIDITY_PROMPTS: Record<AcidityLevel, string> = {
+  suave:
+    'Nivel de acidez SUAVE: mantené el humor irónico argentino, pero con un toque más contenedor y amigable, sin ser tan cruel.',
+  acida:
+    'Nivel de acidez ÁCIDA: usá el tono picante, irónico y provocador estándar de bardeo amistoso.',
+  sin_filtro:
+    'Nivel de acidez SIN FILTRO: sarcasmo al máximo, humor negro liviano y chicanas sin piedad (siempre con onda, sin insultos graves).',
+}
+
+function buildSystemInstruction(includeSessionTitle: boolean, userProfile?: UserProfile): string {
+  const sections = [SYSTEM_INSTRUCTION]
+
+  if (userProfile) {
+    const profileLines = [`El usuario se llama "${userProfile.name}". Podés llamarlo por su nombre o apodo de vez en cuando.`]
+    if (userProfile.bio.trim()) {
+      profileLines.push(
+        `Contexto personal del usuario: "${userProfile.bio.trim()}". Usalo de forma sutil para personalizar tus chicanas cuando venga al caso, sin forzarlo.`,
+      )
+    }
+    profileLines.push(ACIDITY_PROMPTS[userProfile.acidityLevel])
+    sections.push(profileLines.join('\n'))
+  }
+
+  if (includeSessionTitle) {
+    sections.push(SESSION_TITLE_INSTRUCTION)
+  }
+
+  return sections.join('\n\n')
 }
 
 async function generateWithFallback(
   apiKey: string,
   executor: (model: ReturnType<GoogleGenerativeAI['getGenerativeModel']>) => Promise<string | undefined>,
+  includeSessionTitle = false,
+  userProfile?: UserProfile,
 ): Promise<GotitaResponse> {
   const genAI = new GoogleGenerativeAI(apiKey)
   const modelsToTry = activeModelName
     ? [activeModelName, ...MODEL_CANDIDATES.filter((m) => m !== activeModelName)]
     : MODEL_CANDIDATES
+
+  const systemInstruction = buildSystemInstruction(includeSessionTitle, userProfile)
 
   let lastError: unknown = null
 
@@ -106,7 +165,7 @@ async function generateWithFallback(
     try {
       const model = genAI.getGenerativeModel({
         model: modelName,
-        systemInstruction: SYSTEM_INSTRUCTION,
+        systemInstruction,
         generationConfig: {
           responseMimeType: 'application/json',
         },
@@ -128,20 +187,23 @@ async function generateWithFallback(
   return FALLBACK_RESPONSE
 }
 
+export type HistoryMessageInput =
+  | { role: 'user' | 'model'; text: string }
+  | { sender: 'user' | 'gotita'; text: string }
+
 /**
  * Convierte el historial de chat al formato nativo de Gemini (`user` / `model`),
- * asegurando que comience en `user` y alterne roles sin turnos consecutivos iguales.
+ * conservando los últimos 20 mensajes y asegurando que comience en `user` sin turnos consecutivos iguales.
  */
-function buildChatHistory(
-  history: Array<{ sender: 'user' | 'gotita'; text: string }>,
-): Content[] {
-  const recent = history.slice(-12)
+function buildChatHistory(history: HistoryMessageInput[]): Content[] {
+  const recent = history.slice(-20)
   const contents: Content[] = []
 
   for (const item of recent) {
     const text = item.text.trim()
     if (!text) continue
-    const role: Content['role'] = item.sender === 'user' ? 'user' : 'model'
+    const role: Content['role'] =
+      'role' in item ? item.role : item.sender === 'user' ? 'user' : 'model'
 
     if (contents.length === 0 && role !== 'user') continue
 
@@ -159,14 +221,22 @@ function buildChatHistory(
 /**
  * Genera la primera respuesta de La Gotita a partir del desahogo inicial del usuario.
  */
-export async function generateDiagnosis(userLloro: string): Promise<GotitaResponse> {
+export async function generateDiagnosis(
+  userLloro: string,
+  userProfile?: UserProfile,
+): Promise<GotitaResponse> {
   const apiKey = getApiKey()
   if (!apiKey) return FALLBACK_RESPONSE
 
-  return generateWithFallback(apiKey, async (model) => {
-    const result = await model.generateContent(userLloro)
-    return result.response.text()
-  })
+  return generateWithFallback(
+    apiKey,
+    async (model) => {
+      const result = await model.generateContent(userLloro)
+      return result.response.text()
+    },
+    true,
+    userProfile,
+  )
 }
 
 /**
@@ -174,7 +244,8 @@ export async function generateDiagnosis(userLloro: string): Promise<GotitaRespon
  */
 export async function generateGotitaReply(
   userMessage: string,
-  history: Array<{ sender: 'user' | 'gotita'; text: string }> = [],
+  history: HistoryMessageInput[] = [],
+  userProfile?: UserProfile,
 ): Promise<GotitaResponse> {
   const apiKey = getApiKey()
   if (!apiKey) return FALLBACK_RESPONSE
@@ -191,9 +262,90 @@ export async function generateGotitaReply(
     }
   }
 
-  return generateWithFallback(apiKey, async (model) => {
-    const chat = model.startChat({ history: chatHistory })
-    const result = await chat.sendMessage(messageToSend)
-    return result.response.text()
-  })
+  return generateWithFallback(
+    apiKey,
+    async (model) => {
+      const chat = model.startChat({ history: chatHistory })
+      const result = await chat.sendMessage(messageToSend)
+      return result.response.text()
+    },
+    chatHistory.length === 0,
+    userProfile,
+  )
+}
+
+const FALLBACK_WEEKLY_REPORT: WeeklyReport = {
+  headline: 'Semana en modo incógnito emocional',
+  mainTrigger: 'Dramas clasificados que ni la nube quiso procesar.',
+  verdict:
+    'Se cortó la conexión justo cuando iba a auditar tus penas. Igual, apostaría que la mitad se resolvía durmiendo una siesta.',
+  unsolicitedAdvice: 'Tomá agua antes de mandar el próximo mensaje largo.',
+}
+
+const WEEKLY_REPORT_INSTRUCTION = `Actuás como 'La Gotita' editando el "Boletín de Penas" semanal del usuario.
+Analizá los mensajes que envió en los últimos 7 días y devolvé SIEMPRE un JSON válido con exactamente cuatro claves:
+- "headline": Titular gracioso y ácido de la semana (máx. 8 palabras, ej. "Semana patrocinada por el sobrepensamiento").
+- "mainTrigger": El tema o patrón que más se repitió (máx. 1 oración).
+- "verdict": Resumen sarcástico de exactamente 2 oraciones sobre su desempeño emocional.
+- "unsolicitedAdvice": Un consejo irónico pero secretamente útil para la próxima semana (1 oración).`
+
+/**
+ * Genera el Boletín de Penas semanal en JSON a partir de los mensajes de los últimos 7 días.
+ */
+export async function generateWeeklyReport({
+  messages,
+  volumen,
+  dramaPromedio,
+  userProfile,
+}: WeeklyReportInput): Promise<WeeklyReport> {
+  const apiKey = getApiKey()
+  if (!apiKey || messages.length === 0) return FALLBACK_WEEKLY_REPORT
+
+  const genAI = new GoogleGenerativeAI(apiKey)
+  const modelsToTry = activeModelName
+    ? [activeModelName, ...MODEL_CANDIDATES.filter((m) => m !== activeModelName)]
+    : MODEL_CANDIDATES
+
+  const profileNote = userProfile
+    ? `\nUsuario: "${userProfile.name}".${userProfile.bio ? ` Contexto: "${userProfile.bio}".` : ''} ${ACIDITY_PROMPTS[userProfile.acidityLevel]}`
+    : ''
+
+  const prompt = `Estadísticas de la semana: Volumen ${volumen}, Drama promedio ${dramaPromedio}/10.
+Mensajes enviados por el usuario en los últimos 7 días:
+${messages.map((m, i) => `${i + 1}. "${m}"`).join('\n')}
+
+Generá el Boletín de Penas semanal en JSON:`
+
+  for (const modelName of modelsToTry) {
+    try {
+      const model = genAI.getGenerativeModel({
+        model: modelName,
+        systemInstruction: `${SYSTEM_INSTRUCTION}\n\n${WEEKLY_REPORT_INSTRUCTION}${profileNote}`,
+        generationConfig: {
+          responseMimeType: 'application/json',
+        },
+      })
+
+      const result = await model.generateContent(prompt)
+      const raw = result.response.text()?.trim()
+      if (!raw) continue
+
+      const parsed = JSON.parse(raw) as Partial<Record<keyof WeeklyReport, unknown>>
+      const headline = typeof parsed.headline === 'string' ? cleanReply(parsed.headline) : ''
+      const mainTrigger =
+        typeof parsed.mainTrigger === 'string' ? cleanReply(parsed.mainTrigger) : ''
+      const verdict = typeof parsed.verdict === 'string' ? cleanReply(parsed.verdict) : ''
+      const unsolicitedAdvice =
+        typeof parsed.unsolicitedAdvice === 'string' ? cleanReply(parsed.unsolicitedAdvice) : ''
+
+      if (headline && mainTrigger && verdict && unsolicitedAdvice) {
+        activeModelName = modelName
+        return { headline, mainTrigger, verdict, unsolicitedAdvice }
+      }
+    } catch (error) {
+      console.error(`[Gemini Weekly Report Error] (${modelName}):`, error)
+    }
+  }
+
+  return FALLBACK_WEEKLY_REPORT
 }

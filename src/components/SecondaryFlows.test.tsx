@@ -1,4 +1,4 @@
-﻿import { render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { EditProfileModal } from './EditProfileModal'
@@ -24,12 +24,15 @@ describe('EditProfileModal', () => {
     expect(input).toHaveFocus()
   })
 
-  it('guarda el nombre recortado', async () => {
+  it('guarda el nombre recortado y el contexto opcional', async () => {
     const props = setup()
     const input = screen.getByLabelText('Nombre de usuario')
+    const bioInput = screen.getByLabelText('Contexto para La Gotita (opcional)')
     await userEvent.clear(input)
-    await userEvent.type(input, '  Nuevo  {Enter}')
-    expect(props.onSave).toHaveBeenCalledWith('Nuevo')
+    await userEvent.type(input, '  Nuevo  ')
+    await userEvent.type(bioInput, '  Estudio ingeniería  ')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(props.onSave).toHaveBeenCalledWith('Nuevo', 'Estudio ingeniería')
   })
 
   it('no permite guardar un nombre vacío', async () => {

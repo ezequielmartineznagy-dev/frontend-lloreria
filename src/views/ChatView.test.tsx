@@ -1,4 +1,4 @@
-﻿import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ChatView, type ChatMessage } from './ChatView'
@@ -45,5 +45,57 @@ describe('ChatView', () => {
     const props = setup()
     await userEvent.click(screen.getByRole('button', { name: 'Volver' }))
     expect(props.onBack).toHaveBeenCalledTimes(1)
+  })
+
+  it('ajusta la expresión de La Gotita según el dramaScore y el estado de espera', () => {
+    const { rerender } = render(
+      <ChatView
+        messages={[{ id: '1', sender: 'gotita', text: 'Meh', dramaScore: 2 }]}
+        onBack={vi.fn()}
+        onSendMessage={vi.fn()}
+      />,
+    )
+    expect(screen.getAllByRole('img')[0]).toHaveAttribute('data-mood', 'bored')
+
+    rerender(
+      <ChatView
+        messages={[{ id: '1', sender: 'gotita', text: 'Qué drama', dramaScore: 9 }]}
+        onBack={vi.fn()}
+        onSendMessage={vi.fn()}
+      />,
+    )
+    expect(screen.getAllByRole('img')[0]).toHaveAttribute('data-mood', 'shocked')
+
+    rerender(
+      <ChatView
+        messages={[{ id: '1', sender: 'gotita', text: 'Qué drama', dramaScore: 9 }]}
+        onBack={vi.fn()}
+        onSendMessage={vi.fn()}
+        isWaitingReply={true}
+      />,
+    )
+    expect(screen.getAllByRole('img')[0]).toHaveAttribute('data-mood', 'thinking')
+  })
+
+  it('abre ShareCardModal al tocar compartir en una burbuja de Gotita y permite ocultar el mensaje del usuario', async () => {
+    render(
+      <ChatView
+        messages={[
+          { id: '1', sender: 'user', text: 'Mi drama privado' },
+          { id: '2', sender: 'gotita', text: 'Qué exagerado sos.', dramaScore: 8.5 },
+        ]}
+        onBack={vi.fn()}
+        onSendMessage={vi.fn()}
+      />,
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Compartir respuesta' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Recibo de Lloro' })
+    expect(within(dialog).getByText('Drama: 8.5 / 10')).toBeInTheDocument()
+    expect(within(dialog).getByText(/Mi drama privado/)).toBeInTheDocument()
+
+    await userEvent.click(within(dialog).getByRole('switch', { name: 'Ocultar mi mensaje' }))
+    expect(within(dialog).queryByText(/Mi drama privado/)).not.toBeInTheDocument()
   })
 })

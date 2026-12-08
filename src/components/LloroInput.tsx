@@ -1,6 +1,8 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef } from 'react'
+import { motion } from 'framer-motion'
 import { Mic, SendHorizontal, StopCircle, Trash2 } from 'lucide-react'
 import { useAudioRecorder } from '../hooks/useAudioRecorder'
+import { useSpeechToText } from '../hooks/useSpeechToText'
 
 export interface LloroInputProps {
   value: string
@@ -11,6 +13,8 @@ export interface LloroInputProps {
   placeholder?: string
   ariaLabel?: string
   className?: string
+  onFocusChange?: (focused: boolean) => void
+  isAngryBorder?: boolean
 
   // Props opcionales para control directo desde useAudioRecorder
   isRecording?: boolean
@@ -32,6 +36,8 @@ export const LloroInput: React.FC<LloroInputProps> = ({
   placeholder = '¿Qué pasó hoy?',
   ariaLabel,
   className = '',
+  onFocusChange,
+  isAngryBorder = false,
   isRecording: controlledIsRecording,
   recordingTime: controlledRecordingTime,
   onStartRecording: controlledStartRecording,
@@ -40,19 +46,40 @@ export const LloroInput: React.FC<LloroInputProps> = ({
   permissionError: controlledPermissionError,
 }) => {
   const internalRecorder = useAudioRecorder()
-  const isControlled = typeof controlledIsRecording === 'boolean'
+  const {
+    isListening,
+    transcript,
+    isSupported: isSpeechSupported,
+    error: speechError,
+    startListening,
+    stopListening,
+    resetTranscript,
+  } = useSpeechToText()
 
+  const isControlled = typeof controlledIsRecording === 'boolean'
   const isRecording = isControlled ? controlledIsRecording : internalRecorder.isRecording
   const recordingTime = isControlled ? (controlledRecordingTime ?? 0) : internalRecorder.recordingTime
-  const permissionError = isControlled ? controlledPermissionError : internalRecorder.permissionError
-  const startRecording = isControlled ? controlledStartRecording : internalRecorder.startRecording
+  const permissionError =
+    speechError ?? (isControlled ? controlledPermissionError : internalRecorder.permissionError)
+  const startRecording = controlledStartRecording ?? internalRecorder.startRecording
   const stopRecording = isControlled ? controlledStopRecording : internalRecorder.stopRecording
   const cancelRecording = isControlled ? controlledCancelRecording : internalRecorder.cancelRecording
 
-  const hasText = value.trim().length > 0
-  const canRecord = Boolean(onVoiceRecord || controlledStartRecording)
+  const baseTextRef = useRef('')
+  const onChangeRef = useRef(onChange)
+  useEffect(() => {
+    onChangeRef.current = onChange
+  }, [onChange])
 
-  // En modo no controlado, notificar al terminar grabación con el blob
+  // Sincroniza la transcripción en vivo con el valor del input para poder editarlo antes de enviar
+  useEffect(() => {
+    if (!transcript) return
+    const prefix = baseTextRef.current.trimEnd()
+    const nextValue = prefix ? `${prefix} ${transcript.trimStart()}` : transcript
+    onChangeRef.current(nextValue)
+  }, [transcript])
+
+  // En modo no controlado de audio, notificar al terminar grabación con el blob
   useEffect(() => {
     if (!isControlled && internalRecorder.audioBlob) {
       onVoiceRecord?.(internalRecorder.audioBlob)
@@ -60,23 +87,56 @@ export const LloroInput: React.FC<LloroInputProps> = ({
     }
   }, [isControlled, internalRecorder.audioBlob, internalRecorder, onVoiceRecord])
 
+  const hasText = value.trim().length > 0
+  const useSpeechMode = !isControlled && isSpeechSupported
+  const canRecord = useSpeechMode || Boolean(onVoiceRecord || controlledStartRecording)
+
+  const handleMicToggle = () => {
+    if (useSpeechMode) {
+      if (isListening) {
+        stopListening()
+      } else {
+        baseTextRef.current = value
+        startListening()
+      }
+      return
+    }
+    startRecording?.()
+  }
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (isRecording) {
       stopRecording?.()
       return
     }
-    if (hasText) onSubmit()
+    if (isListening) {
+      stopListening()
+      resetTranscript()
+    }
+    if (hasText) {
+      baseTextRef.current = ''
+      resetTranscript()
+      onSubmit()
+    }
   }
+
+  const activePlaceholder = isListening ? 'Te escucho, dale...' : placeholder
 
   const iconButton =
     'flex-shrink-0 rounded-full transition-all duration-150 active:scale-[0.96] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4EA8DE]'
 
   return (
     <div className={`w-full ${className}`}>
-      <form
+      <motion.form
         onSubmit={handleSubmit}
-        className="relative flex items-center justify-between gap-2 w-full bg-white dark:bg-[#161F33] rounded-full px-6 py-4 shadow-lg border border-slate-200 dark:border-transparent shadow-slate-200/50 dark:shadow-black/20 focus-within:border-[#4EA8DE]/50 transition-all duration-200"
+        animate={isAngryBorder ? { x: [-2, 2, -2, 2, 0] } : { x: 0 }}
+        transition={{ duration: 0.3 }}
+        className={`relative flex items-center justify-between gap-2 w-full bg-white dark:bg-[#161F33] rounded-full px-6 py-4 shadow-lg border shadow-slate-200/50 dark:shadow-black/20 focus-within:border-[#4EA8DE]/50 transition-all duration-200 ${
+          isAngryBorder
+            ? 'border-amber-400/70 dark:border-amber-400/50'
+            : 'border-slate-200 dark:border-transparent'
+        }`}
         aria-label="Formulario para desahogarse"
       >
         {isRecording ? (
@@ -124,17 +184,24 @@ export const LloroInput: React.FC<LloroInputProps> = ({
               type="text"
               value={value}
               onChange={(e) => onChange(e.target.value)}
-              placeholder={placeholder}
+              onFocus={() => onFocusChange?.(true)}
+              onBlur={() => onFocusChange?.(false)}
+              placeholder={activePlaceholder}
               className="w-full min-w-0 bg-transparent text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-[#8E9CAE] focus:outline-none font-['Lato',sans-serif] text-base md:text-lg caret-[#4EA8DE]"
               aria-label={ariaLabel ?? placeholder ?? 'Escribe tu desahogo'}
             />
             {canRecord && (
               <button
                 type="button"
-                onClick={startRecording}
-                className={`${iconButton} p-1 text-slate-400 dark:text-[#8E9CAE] hover:text-[#4EA8DE]`}
-                aria-label="Grabar mensaje de voz"
-                title="Grabar voz"
+                onClick={handleMicToggle}
+                className={`${iconButton} p-1.5 ${
+                  isListening
+                    ? 'text-red-500 animate-pulse bg-red-500/10 ring-2 ring-red-500/30'
+                    : 'text-slate-400 dark:text-[#8E9CAE] hover:text-[#4EA8DE]'
+                }`}
+                aria-label={isListening ? 'Detener dictado por voz' : 'Grabar mensaje de voz'}
+                aria-pressed={useSpeechMode ? isListening : undefined}
+                title={isListening ? 'Detener dictado' : 'Dictar por voz'}
               >
                 <Mic className="w-6 h-6 stroke-[1.75]" />
               </button>
@@ -150,7 +217,7 @@ export const LloroInput: React.FC<LloroInputProps> = ({
             </button>
           </>
         )}
-      </form>
+      </motion.form>
       {permissionError && (
         <p role="alert" className="mt-2 px-6 font-['Lato',sans-serif] text-sm text-[#C94A4A]">
           {permissionError}

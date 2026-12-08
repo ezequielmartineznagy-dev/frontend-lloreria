@@ -124,8 +124,42 @@ input {
   }
 }
 
+@keyframes ambient-aura-pulse {
+  0%, 100% {
+    opacity: 0.06;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.12;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes ambient-rain-fall {
+  from {
+    transform: translate3d(0, -18dvh, 0) rotate(var(--rain-angle, 12deg));
+  }
+  to {
+    transform: translate3d(var(--rain-dx, -48px), 115dvh, 0) rotate(var(--rain-angle, 12deg));
+  }
+}
+
+@keyframes ambient-lightning {
+  0%, 88%, 92%, 100% {
+    opacity: 0;
+  }
+  90% {
+    opacity: 0.14;
+  }
+  94% {
+    opacity: 0.08;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .lluvia-bg {
+  .lluvia-bg,
+  .ambient-weather-anim {
     display: none;
+    animation: none !important;
   }
 }
