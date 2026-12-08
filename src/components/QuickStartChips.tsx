@@ -45,7 +45,13 @@ export const QuickStartChips: React.FC<QuickStartChipsProps> = ({
           animate="visible"
           exit="exit"
           onPointerDownCapture={(e) => e.stopPropagation()}
-          className="mb-3 flex gap-2 overflow-x-auto no-scrollbar px-4 -mx-4"
+          onTouchStart={(e) => e.stopPropagation()}
+          onWheel={(e) => {
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+              e.currentTarget.scrollLeft += e.deltaY
+            }
+          }}
+          className="mb-3 w-full max-w-full overflow-x-auto flex flex-nowrap items-center gap-2 px-4 py-1 touch-pan-x [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
           role="group"
           aria-label="Disparadores rápidos de desahogo"
         >
@@ -60,7 +66,7 @@ export const QuickStartChips: React.FC<QuickStartChipsProps> = ({
                 vibrateSafely(12)
                 onSelectChip(chip)
               }}
-              className="bg-white/75 dark:bg-[#161F33]/75 backdrop-blur-md border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:border-[#4EA8DE]/60 text-xs font-medium px-3.5 py-2 rounded-full whitespace-nowrap shadow-sm cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4EA8DE]"
+              className="shrink-0 whitespace-nowrap bg-white/75 dark:bg-[#161F33]/75 backdrop-blur-md border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:border-[#4EA8DE]/60 text-xs font-medium px-3.5 py-2 rounded-full shadow-sm cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4EA8DE]"
             >
               {chip.label}
             </motion.button>

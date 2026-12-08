@@ -431,9 +431,11 @@ export function App() {
             exit="exit"
             transition={pageTransition}
             drag="x"
+            dragDirectionLock
             dragConstraints={{ left: 0, right: 0 }}
             dragElastic={0.2}
             onDragEnd={handleDragEnd}
+            style={{ touchAction: 'pan-y' }}
             className="absolute inset-0 w-full h-[100dvh] overflow-hidden"
           >
             <ChatHistoryView
@@ -456,9 +458,11 @@ export function App() {
             exit="exit"
             transition={pageTransition}
             drag="x"
+            dragDirectionLock
             dragConstraints={{ left: 0, right: 0 }}
             dragElastic={0.2}
             onDragEnd={handleDragEnd}
+            style={{ touchAction: 'pan-y' }}
             className="absolute inset-0 w-full h-[100dvh] overflow-hidden"
           >
             <HomeView onSubmitDraft={handleSubmitDraft} />
@@ -475,9 +479,11 @@ export function App() {
             exit="exit"
             transition={pageTransition}
             drag="x"
+            dragDirectionLock
             dragConstraints={{ left: 0, right: 0 }}
             dragElastic={0.2}
             onDragEnd={handleDragEnd}
+            style={{ touchAction: 'pan-y' }}
             className="absolute inset-0 w-full h-[100dvh] overflow-hidden"
           >
             <ChatView
@@ -500,9 +506,11 @@ export function App() {
             exit="exit"
             transition={pageTransition}
             drag="x"
+            dragDirectionLock
             dragConstraints={{ left: 0, right: 0 }}
             dragElastic={0.2}
             onDragEnd={handleDragEnd}
+            style={{ touchAction: 'pan-y' }}
             className="absolute inset-0 w-full h-[100dvh] overflow-hidden"
           >
             <ProfileView

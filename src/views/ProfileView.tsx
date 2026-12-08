@@ -214,7 +214,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <button
             type="button"
             onClick={() => setIsEditProfileOpen(true)}
-            onPointerDownCapture={(e) => e.stopPropagation()}
             className="mt-3 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-[#161F33] border border-slate-200 dark:border-[#8E9CAE]/20 text-xs font-['Lato',sans-serif] text-slate-500 dark:text-[#8E9CAE] hover:text-slate-900 dark:hover:text-white shadow-sm dark:shadow-none transition-all duration-150 active:scale-[0.96] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4EA8DE]"
           >
             <Pencil size={11} aria-hidden="true" />
@@ -503,7 +502,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               setWeeklyReport(null)
               onClearHistory()
             }}
-            onPointerDownCapture={(e) => e.stopPropagation()}
             className="font-['Lato',sans-serif] text-xs text-red-500/90 dark:text-red-400/80 hover:text-red-600 dark:hover:text-red-400 transition-all duration-150 active:scale-[0.96] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400/60 rounded"
           >
             Borrar todo mi historial de penas

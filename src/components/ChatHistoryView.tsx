@@ -93,7 +93,6 @@ export const ChatHistoryView: React.FC<ChatHistoryViewProps> = ({
           <button
             type="button"
             onClick={onNewChat}
-            onPointerDownCapture={(e) => e.stopPropagation()}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#4EA8DE] text-white font-['Quicksand',sans-serif] font-bold text-xs shadow-md shadow-[#4EA8DE]/20 hover:brightness-110 active:scale-[0.96] transition-all duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4EA8DE]"
           >
             <SquarePen size={15} aria-hidden="true" />
@@ -131,11 +130,8 @@ export const ChatHistoryView: React.FC<ChatHistoryViewProps> = ({
           )}
         </div>
 
-        {/* Lista de sesiones scrolleable con bloqueo de propagación para no interferir con el swipe */}
-        <div
-          onPointerDownCapture={(e) => e.stopPropagation()}
-          className="no-scrollbar flex-1 overflow-y-auto -mx-1 px-1"
-        >
+        {/* Lista de sesiones scrolleable */}
+        <div className="no-scrollbar flex-1 overflow-y-auto -mx-1 px-1">
           {sessions.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center px-6 pb-12">
               <p className="font-['Quicksand',sans-serif] text-base text-slate-500 dark:text-[#8E9CAE] max-w-[260px] leading-relaxed">

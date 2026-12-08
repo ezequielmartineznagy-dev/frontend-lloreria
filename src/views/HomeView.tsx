@@ -142,7 +142,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onSubmitDraft }) => {
         <section
           className="relative flex-1 flex items-center justify-center py-6 select-none"
           aria-label="Mascota Gotita"
-          onPointerDownCapture={(e) => e.stopPropagation()}
         >
           <div className="relative flex flex-col items-center">
             <AnimatePresence>
@@ -177,10 +176,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onSubmitDraft }) => {
       </div>
 
       {/* Footer con píldoras rápidas y campo de texto anclados al fondo absoluto */}
-      <footer
-        className="absolute bottom-0 inset-x-0 w-full max-w-md mx-auto px-6 pb-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] z-20"
-        onPointerDownCapture={(e) => e.stopPropagation()}
-      >
+      <footer className="absolute bottom-0 inset-x-0 w-full max-w-md mx-auto px-6 pb-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] z-20">
         <QuickStartChips
           chips={chips}
           visible={!isInputFocused && inputText.trim().length === 0}

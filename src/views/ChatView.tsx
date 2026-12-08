@@ -115,7 +115,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
               <Gotita size={24} mood={headerMood} />
               <h1 className="font-['Quicksand',sans-serif] font-bold text-lg text-slate-900 dark:text-white">La Gotita</h1>
             </div>
-            <div className="h-4 flex items-center justify-center">
+            <div className="min-h-[24px] flex items-center justify-center mt-0.5">
               <AnimatePresence mode="wait">
                 <motion.p
                   key={isWaitingReply ? WAITING_STATUSES[waitingIdx] : 'idle'}
@@ -123,13 +123,16 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.2 }}
-                  className="font-['Lato',sans-serif] text-xs text-slate-500 dark:text-[#8E9CAE] inline-flex items-center gap-1.5"
+                  className={
+                    isWaitingReply
+                      ? "font-['Lato',sans-serif] text-xs font-medium text-slate-700 dark:text-sky-200 bg-white/90 dark:bg-[#161F33]/90 border border-slate-200 dark:border-white/10 px-2.5 py-0.5 rounded-full shadow-xs inline-flex items-center gap-1.5"
+                      : "font-['Lato',sans-serif] text-xs text-slate-500 dark:text-[#8E9CAE] inline-flex items-center gap-1.5"
+                  }
                 >
                   {isWaitingReply ? WAITING_STATUSES[waitingIdx] : 'Escuchando desganado...'}
                   <span
-                    className={`w-2 h-2 rounded-full inline-block ${
-                      isWaitingReply ? 'bg-[#4EA8DE] animate-pulse' : 'bg-slate-400 dark:bg-[#8E9CAE]/60'
-                    }`}
+                    className={`w-2 h-2 rounded-full inline-block ${isWaitingReply ? 'bg-[#4EA8DE] animate-pulse' : 'bg-slate-400 dark:bg-[#8E9CAE]/60'
+                      }`}
                     aria-hidden="true"
                   />
                 </motion.p>
@@ -153,10 +156,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
           )}
         </header>
 
-        {/* Mensajes con scroll vertical y bloqueo de propagación para no arrastrar la pantalla */}
+        {/* Mensajes con scroll vertical */}
         <div
           ref={scrollRef}
-          onPointerDownCapture={(e) => e.stopPropagation()}
           className="no-scrollbar flex-1 overflow-y-auto px-6 pt-4 pb-28"
         >
           <ul className="space-y-4" aria-live="polite" aria-label="Conversación con La Gotita">
@@ -235,7 +237,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 aria-label="La Gotita está pensando"
               >
                 <Gotita size={26} mood="thinking" className="flex-shrink-0 mt-1" />
-                <div className="bg-white dark:bg-[#161F33] border border-slate-200/80 dark:border-transparent rounded-2xl rounded-tl-none px-4 py-3.5 shadow-sm dark:shadow-none flex items-center gap-1.5">
+                <div className="bg-white/95 dark:bg-[#161F33]/95 border border-slate-200 dark:border-white/10 rounded-2xl rounded-tl-none px-4 py-3.5 shadow-sm flex items-center gap-1.5">
                   {[0, 1, 2].map((idx) => (
                     <motion.span
                       key={idx}
