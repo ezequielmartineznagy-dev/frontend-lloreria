@@ -21,7 +21,7 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
         aria-live="polite"
         className={
           overlay
-            ? 'fixed inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-white/85 dark:bg-[#0E131F]/80 backdrop-blur-md'
+            ? 'fixed inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-white/90 dark:bg-[#0B101E]/90 backdrop-blur-md'
             : 'flex flex-col items-center justify-center gap-4'
         }
         initial={{ opacity: 0 }}
@@ -35,7 +35,7 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
         >
           <Gotita size={80} />
         </motion.div>
-        <p className="animate-pulse text-center font-['Lato',sans-serif] text-sm font-medium text-slate-800 dark:text-slate-100 px-4 py-1.5 rounded-full bg-white/90 dark:bg-[#161F33]/90 border border-slate-200 dark:border-white/10 shadow-sm">
+        <p className="text-center font-['Lato',sans-serif] text-sm font-medium text-slate-900 dark:text-white opacity-100 drop-shadow-sm px-4 py-1.5 rounded-full bg-white/90 dark:bg-[#161F33]/90 border border-slate-200 dark:border-white/10 shadow-sm">
           {message}
         </p>
       </motion.div>

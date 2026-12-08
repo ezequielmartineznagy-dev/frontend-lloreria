@@ -176,20 +176,22 @@ export const HomeView: React.FC<HomeViewProps> = ({ onSubmitDraft }) => {
       </div>
 
       {/* Footer con píldoras rápidas y campo de texto anclados al fondo absoluto */}
-      <footer className="absolute bottom-0 inset-x-0 w-full max-w-md mx-auto px-6 pb-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] z-20">
+      <footer className="absolute bottom-0 inset-x-0 w-full max-w-md mx-auto pb-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] z-20 min-w-0">
         <QuickStartChips
           chips={chips}
           visible={!isInputFocused && inputText.trim().length === 0}
           onSelectChip={(chip) => onSubmitDraft(chip.prompt)}
         />
-        <LloroInput
-          value={inputText}
-          onChange={setInputText}
-          onSubmit={handleSendMessage}
-          onFocusChange={setIsInputFocused}
-          isAngryBorder={isShouting}
-          placeholder="¿Qué pasó hoy?"
-        />
+        <div className="px-6">
+          <LloroInput
+            value={inputText}
+            onChange={setInputText}
+            onSubmit={handleSendMessage}
+            onFocusChange={setIsInputFocused}
+            isAngryBorder={isShouting}
+            placeholder="¿Qué pasó hoy?"
+          />
+        </div>
       </footer>
     </div>
   )

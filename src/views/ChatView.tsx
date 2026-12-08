@@ -100,7 +100,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
       <AmbientWeather dramaScore={latestDramaScore ?? 0} />
       <div className="relative z-10 w-full max-w-md mx-auto h-full flex flex-col justify-between">
         {/* Top bar */}
-        <header className="flex items-center justify-between py-4 px-6 border-b border-slate-200 dark:border-[#161F33] select-none pt-[max(1rem,env(safe-area-inset-top))]">
+        <header className="flex items-center justify-between py-4 px-6 bg-white/90 dark:bg-[#0B101E]/90 backdrop-blur-md border-b border-slate-200 dark:border-white/10 select-none pt-[max(1rem,env(safe-area-inset-top))]">
           <button
             type="button"
             onClick={onBack}
@@ -125,8 +125,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   transition={{ duration: 0.2 }}
                   className={
                     isWaitingReply
-                      ? "font-['Lato',sans-serif] text-xs font-medium text-slate-700 dark:text-sky-200 bg-white/90 dark:bg-[#161F33]/90 border border-slate-200 dark:border-white/10 px-2.5 py-0.5 rounded-full shadow-xs inline-flex items-center gap-1.5"
-                      : "font-['Lato',sans-serif] text-xs text-slate-500 dark:text-[#8E9CAE] inline-flex items-center gap-1.5"
+                      ? "font-['Lato',sans-serif] text-xs font-medium text-slate-900 dark:text-white opacity-100 drop-shadow-sm bg-white/90 dark:bg-[#161F33]/90 border border-slate-200 dark:border-white/10 px-2.5 py-0.5 rounded-full shadow-xs inline-flex items-center gap-1.5"
+                      : "font-['Lato',sans-serif] text-xs font-medium text-slate-700 dark:text-slate-200 opacity-100 inline-flex items-center gap-1.5"
                   }
                 >
                   {isWaitingReply ? WAITING_STATUSES[waitingIdx] : 'Escuchando desganado...'}

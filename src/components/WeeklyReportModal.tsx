@@ -92,7 +92,7 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
 
             {isLoading || !report ? (
               <div className="py-10 flex flex-col items-center justify-center text-center gap-3">
-                <p className="font-['Quicksand',sans-serif] text-sm text-slate-500 dark:text-[#8E9CAE] animate-pulse">
+                <p className="font-['Quicksand',sans-serif] text-sm font-medium text-slate-900 dark:text-white opacity-100">
                   Auditando tus dramas de la semana...
                 </p>
               </div>

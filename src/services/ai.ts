@@ -259,3 +259,104 @@ export async function generateGotitaReply(
     userProfile,
   )
 }
+
+export interface WeeklyReport {
+  headline: string
+  mainTrigger: string
+  verdict: string
+  unsolicitedAdvice: string
+}
+
+export interface WeeklyReportInput {
+  messages: string[]
+  volumen: number | string
+  dramaPromedio: number | string
+  userProfile?: UserProfile
+}
+
+const FALLBACK_WEEKLY_REPORT: WeeklyReport = {
+  headline: 'Semana patrocinada por el silencio de la API',
+  mainTrigger: 'Sobrepensar demasiado mientras La Gotita no tiene señal.',
+  verdict:
+    'Lloraste con constancia admirable, aunque esta vez no pude auditar tus excusas en vivo. Igual te conozco y sé que exageraste al menos la mitad.',
+  unsolicitedAdvice:
+    'Tomate un vaso de agua, dejá el celular un rato y volvé cuando tengas chisme nuevo.',
+}
+
+function parseWeeklyReportJson(rawText: string): WeeklyReport {
+  const parsed = JSON.parse(rawText) as Partial<WeeklyReport>
+  const headline = typeof parsed.headline === 'string' ? cleanReply(parsed.headline) : ''
+  const mainTrigger = typeof parsed.mainTrigger === 'string' ? cleanReply(parsed.mainTrigger) : ''
+  const verdict = typeof parsed.verdict === 'string' ? cleanReply(parsed.verdict) : ''
+  const unsolicitedAdvice =
+    typeof parsed.unsolicitedAdvice === 'string' ? cleanReply(parsed.unsolicitedAdvice) : ''
+
+  if (!headline || !mainTrigger || !verdict || !unsolicitedAdvice) {
+    throw new Error('Respuesta JSON de reporte semanal incompleta')
+  }
+
+  return { headline, mainTrigger, verdict, unsolicitedAdvice }
+}
+
+/**
+ * Genera el "Boletín de Penas" semanal a partir de los mensajes de los últimos 7 días.
+ */
+export async function generateWeeklyReport(
+  input: WeeklyReportInput,
+): Promise<WeeklyReport> {
+  const apiKey = getApiKey()
+  if (!apiKey) return FALLBACK_WEEKLY_REPORT
+
+  const genAI = new GoogleGenerativeAI(apiKey)
+  const modelsToTry = activeModelName
+    ? [activeModelName, ...MODEL_CANDIDATES.filter((m) => m !== activeModelName)]
+    : MODEL_CANDIDATES
+
+  const acidityRule = input.userProfile
+    ? ACIDITY_PROMPTS[input.userProfile.acidityLevel]
+    : ACIDITY_PROMPTS.acida
+
+  const systemInstruction = `Sos "La Gotita", una IA argentina ácida, sarcástica y rápida para el chiste.
+Generá un "Boletín de Penas" semanal resumiendo los desahogos del usuario en español argentino natural.
+${acidityRule}
+
+Respondé SIEMPRE en JSON válido con exactamente estas 4 claves:
+- "headline": Titular gracioso de la semana.
+- "mainTrigger": El tema o patrón que más se repitió (máximo 1 oración).
+- "verdict": Resumen sarcástico de 2 oraciones sobre su desempeño emocional.
+- "unsolicitedAdvice": Un consejo breve, irónico y no solicitado.`
+
+  const recentMessages = input.messages.slice(-40).map((m, i) => `${i + 1}. ${m}`).join('\n')
+  const dramaFormatted =
+    typeof input.dramaPromedio === 'number'
+      ? `${input.dramaPromedio.toFixed(1)}/10`
+      : input.dramaPromedio
+  const prompt = `Estadísticas: volumen total ${input.volumen}, drama promedio ${dramaFormatted}.${
+    input.userProfile?.name ? ` Usuario: ${input.userProfile.name}.` : ''
+  }
+Mensajes de los últimos 7 días:
+${recentMessages}`
+
+  for (const modelName of modelsToTry) {
+    try {
+      const model = genAI.getGenerativeModel({
+        model: modelName,
+        systemInstruction,
+        generationConfig: {
+          responseMimeType: 'application/json',
+        },
+      })
+      const result = await model.generateContent(prompt)
+      const text = result.response.text()?.trim()
+      if (text) {
+        const parsed = parseWeeklyReportJson(text)
+        activeModelName = modelName
+        return parsed
+      }
+    } catch (error) {
+      console.error(`[Gemini Weekly Report Error] (${modelName}):`, error)
+    }
+  }
+
+  return FALLBACK_WEEKLY_REPORT
+}
