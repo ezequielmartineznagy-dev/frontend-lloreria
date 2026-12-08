@@ -132,11 +132,10 @@ export const LloroInput: React.FC<LloroInputProps> = ({
         onSubmit={handleSubmit}
         animate={isAngryBorder ? { x: [-2, 2, -2, 2, 0] } : { x: 0 }}
         transition={{ duration: 0.3 }}
-        className={`relative flex items-center justify-between gap-2 w-full bg-white dark:bg-[#161F33] rounded-full px-6 py-4 shadow-lg border shadow-slate-200/50 dark:shadow-black/20 focus-within:border-[#4EA8DE]/50 transition-all duration-200 ${
-          isAngryBorder
-            ? 'border-amber-400/70 dark:border-amber-400/50'
-            : 'border-slate-200 dark:border-transparent'
-        }`}
+        className={`relative flex items-center justify-between gap-2 w-full bg-white dark:bg-[#161F33] rounded-full px-6 py-4 shadow-lg border shadow-slate-200/50 dark:shadow-black/20 focus-within:border-[#4EA8DE]/50 transition-all duration-200 ${isAngryBorder
+          ? 'border-amber-400/70 dark:border-amber-400/50'
+          : 'border-slate-200 dark:border-transparent'
+          }`}
         aria-label="Formulario para desahogarse"
       >
         {isRecording ? (
@@ -194,11 +193,10 @@ export const LloroInput: React.FC<LloroInputProps> = ({
               <button
                 type="button"
                 onClick={handleMicToggle}
-                className={`${iconButton} p-1.5 ${
-                  isListening
-                    ? 'text-red-500 animate-pulse bg-red-500/10 ring-2 ring-red-500/30'
-                    : 'text-slate-400 dark:text-[#8E9CAE] hover:text-[#4EA8DE]'
-                }`}
+                className={`${iconButton} p-1.5 ${isListening
+                  ? 'text-red-500 animate-pulse bg-red-500/10 ring-2 ring-red-500/30'
+                  : 'text-slate-400 dark:text-[#8E9CAE] hover:text-[#4EA8DE]'
+                  }`}
                 aria-label={isListening ? 'Detener dictado por voz' : 'Grabar mensaje de voz'}
                 aria-pressed={useSpeechMode ? isListening : undefined}
                 title={isListening ? 'Detener dictado' : 'Dictar por voz'}

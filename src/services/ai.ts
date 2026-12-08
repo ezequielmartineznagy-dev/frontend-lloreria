@@ -7,20 +7,6 @@ export interface GotitaResponse {
   sessionTitle?: string
 }
 
-export interface WeeklyReport {
-  headline: string
-  mainTrigger: string
-  verdict: string
-  unsolicitedAdvice: string
-}
-
-export interface WeeklyReportInput {
-  messages: string[]
-  volumen: string
-  dramaPromedio: string
-  userProfile?: UserProfile
-}
-
 const SYSTEM_INSTRUCTION = `Sos "La Gotita", una IA argentina, ácida, rápida para el chiste y un poco agrandada que vive en la app "La Llorería". 
 Tu onda es la de ese amigo irónico que te gasta cuando te quejás, pero al que en el fondo le encanta el chisme y el drama ajeno como si fuera una novela.
 
@@ -272,80 +258,4 @@ export async function generateGotitaReply(
     chatHistory.length === 0,
     userProfile,
   )
-}
-
-const FALLBACK_WEEKLY_REPORT: WeeklyReport = {
-  headline: 'Semana en modo incógnito emocional',
-  mainTrigger: 'Dramas clasificados que ni la nube quiso procesar.',
-  verdict:
-    'Se cortó la conexión justo cuando iba a auditar tus penas. Igual, apostaría que la mitad se resolvía durmiendo una siesta.',
-  unsolicitedAdvice: 'Tomá agua antes de mandar el próximo mensaje largo.',
-}
-
-const WEEKLY_REPORT_INSTRUCTION = `Actuás como 'La Gotita' editando el "Boletín de Penas" semanal del usuario.
-Analizá los mensajes que envió en los últimos 7 días y devolvé SIEMPRE un JSON válido con exactamente cuatro claves:
-- "headline": Titular gracioso y ácido de la semana (máx. 8 palabras, ej. "Semana patrocinada por el sobrepensamiento").
-- "mainTrigger": El tema o patrón que más se repitió (máx. 1 oración).
-- "verdict": Resumen sarcástico de exactamente 2 oraciones sobre su desempeño emocional.
-- "unsolicitedAdvice": Un consejo irónico pero secretamente útil para la próxima semana (1 oración).`
-
-/**
- * Genera el Boletín de Penas semanal en JSON a partir de los mensajes de los últimos 7 días.
- */
-export async function generateWeeklyReport({
-  messages,
-  volumen,
-  dramaPromedio,
-  userProfile,
-}: WeeklyReportInput): Promise<WeeklyReport> {
-  const apiKey = getApiKey()
-  if (!apiKey || messages.length === 0) return FALLBACK_WEEKLY_REPORT
-
-  const genAI = new GoogleGenerativeAI(apiKey)
-  const modelsToTry = activeModelName
-    ? [activeModelName, ...MODEL_CANDIDATES.filter((m) => m !== activeModelName)]
-    : MODEL_CANDIDATES
-
-  const profileNote = userProfile
-    ? `\nUsuario: "${userProfile.name}".${userProfile.bio ? ` Contexto: "${userProfile.bio}".` : ''} ${ACIDITY_PROMPTS[userProfile.acidityLevel]}`
-    : ''
-
-  const prompt = `Estadísticas de la semana: Volumen ${volumen}, Drama promedio ${dramaPromedio}/10.
-Mensajes enviados por el usuario en los últimos 7 días:
-${messages.map((m, i) => `${i + 1}. "${m}"`).join('\n')}
-
-Generá el Boletín de Penas semanal en JSON:`
-
-  for (const modelName of modelsToTry) {
-    try {
-      const model = genAI.getGenerativeModel({
-        model: modelName,
-        systemInstruction: `${SYSTEM_INSTRUCTION}\n\n${WEEKLY_REPORT_INSTRUCTION}${profileNote}`,
-        generationConfig: {
-          responseMimeType: 'application/json',
-        },
-      })
-
-      const result = await model.generateContent(prompt)
-      const raw = result.response.text()?.trim()
-      if (!raw) continue
-
-      const parsed = JSON.parse(raw) as Partial<Record<keyof WeeklyReport, unknown>>
-      const headline = typeof parsed.headline === 'string' ? cleanReply(parsed.headline) : ''
-      const mainTrigger =
-        typeof parsed.mainTrigger === 'string' ? cleanReply(parsed.mainTrigger) : ''
-      const verdict = typeof parsed.verdict === 'string' ? cleanReply(parsed.verdict) : ''
-      const unsolicitedAdvice =
-        typeof parsed.unsolicitedAdvice === 'string' ? cleanReply(parsed.unsolicitedAdvice) : ''
-
-      if (headline && mainTrigger && verdict && unsolicitedAdvice) {
-        activeModelName = modelName
-        return { headline, mainTrigger, verdict, unsolicitedAdvice }
-      }
-    } catch (error) {
-      console.error(`[Gemini Weekly Report Error] (${modelName}):`, error)
-    }
-  }
-
-  return FALLBACK_WEEKLY_REPORT
 }
